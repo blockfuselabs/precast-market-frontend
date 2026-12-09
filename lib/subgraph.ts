@@ -101,3 +101,47 @@ export const MARKETS_QUERY = /* GraphQL */ `
         }
     }
 `;
+
+// ── Typed entity models ──────────────────────────────────────────────────────
+// The raw event types above mirror the subgraph schema 1:1 (all numeric fields
+// arrive as decimal strings). These are the domain shapes the UI consumes.
+
+export interface MarketEntity {
+    /** On-chain market id (uint as string). */
+    id: string;
+    title: string;
+    /** IPFS CID for the market metadata JSON. */
+    cId: string;
+    startTime: number;
+    endTime: number;
+    createdAt: number;
+    /** Implied YES probability, 0-100. Defaults to 50 while no trade exists. */
+    probability: number;
+    /** Traded volume in USDC, already summed across SharesBought events. */
+    volumeUsdc: number;
+    resolved: boolean;
+    yesWon: boolean;
+    isExpired: boolean;
+}
+
+export interface TradeEntity {
+    marketId: string;
+    costUsdc: number;
+    priceYES: number;
+    priceNO: number;
+    timestamp: number;
+}
+
+export interface PositionEntity {
+    marketId: string;
+    /** Net USDC spent by this wallet on the market. */
+    costUsdc: number;
+    trades: number;
+}
+
+export interface MarketStats {
+    marketId: string;
+    volumeUsdc: number;
+    tradeCount: number;
+    lastPriceYES: number | null;
+}

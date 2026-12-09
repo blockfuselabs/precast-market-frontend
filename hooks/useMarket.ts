@@ -6,12 +6,32 @@ import { formatEther } from "viem"
 import { useEffect, useState } from "react"
 import { fetchIPFSMetadata, getIPFSUrl } from "@/lib/ipfs"
 
+/**
+ * `markets(uint256)` returns a fixed 10-tuple:
+ * [exists, b, qYes, qNo, startTime, endTime, resolved, yesWon, question, cId]
+ */
+type MarketTuple = readonly [
+    boolean,
+    bigint,
+    bigint,
+    bigint,
+    bigint,
+    bigint,
+    boolean,
+    boolean,
+    string,
+    string,
+]
+
+const asMarketTuple = (value: unknown): MarketTuple | null =>
+    Array.isArray(value) && value.length === 10 ? (value as unknown as MarketTuple) : null
+
 export function useMarket(marketId: string) {
     const id = BigInt(marketId)
 
     const { data: marketData, isLoading: isLoadingMarket, refetch: refetchMarketData } = useReadContract({
         address: CONTRACT_ADDRESS as `0x${string}`,
-        abi: LMSRABI as any,
+        abi: LMSRABI,
         functionName: "markets",
         args: [id],
     })
@@ -19,7 +39,7 @@ export function useMarket(marketId: string) {
     // 2. Fetch Price
     const { data: priceData, isLoading: isLoadingPrice, refetch: refetchPriceData } = useReadContract({
         address: CONTRACT_ADDRESS as `0x${string}`,
-        abi: LMSRABI as any,
+        abi: LMSRABI,
         functionName: "priceYES",
         args: [id],
     })
@@ -32,9 +52,8 @@ export function useMarket(marketId: string) {
         if (!marketData) return
 
         const fetchMetadata = async () => {
-            // marketData is [exists, b, qYes, qNo, startTime, endTime, resolved, yesWon, question, cId]
-            const data = marketData as any
-            const cId = data[9] || data.cId
+            const tuple = asMarketTuple(marketData)
+            const cId = tuple?.[9]
 
             if (!cId) return
 
@@ -50,10 +69,10 @@ export function useMarket(marketId: string) {
     // 4. Transform Data
     let market: Market | null = null
 
-    if (marketData) {
-        const data = marketData as any
-        const question = data[8] || data.question
-        const cId = data[9] || data.cId
+    const tuple = asMarketTuple(marketData)
+
+    if (tuple) {
+        const [, , , , startTime, endTime, resolved, yesWon, question, cId] = tuple
 
         // Parse Price
         let probability = 50
@@ -89,13 +108,13 @@ export function useMarket(marketId: string) {
             description: metadata?.description || "",
             resolutionSource: metadata?.resolutionSource || "",
             category: metadata?.category || "General",
-            startDate: data[4] ? new Date(Number(data[4]) * 1000).toLocaleString() : "",
-            endDate: data[5] ? new Date(Number(data[5]) * 1000).toLocaleString() : "",
-            startTime: data[4] ? Number(data[4]) : undefined,
-            endTime: data[5] ? Number(data[5]) : undefined,
-            resolved: data[6],
-            yesWon: data[7],
-            isExpired: data[5] ? new Date() > new Date(Number(data[5]) * 1000) : false,
+            startDate: startTime ? new Date(Number(startTime) * 1000).toLocaleString() : "",
+            endDate: endTime ? new Date(Number(endTime) * 1000).toLocaleString() : "",
+            startTime: startTime ? Number(startTime) : undefined,
+            endTime: endTime ? Number(endTime) : undefined,
+            resolved,
+            yesWon,
+            isExpired: endTime ? new Date() > new Date(Number(endTime) * 1000) : false,
         } as Market
     }
 

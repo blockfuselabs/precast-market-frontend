@@ -100,7 +100,6 @@ export function useMarkets(search?: string) {
 
     // 4. Transform into Market[]  (marketCreateds is already newest-first)
     const markets: Market[] = (subgraphData?.marketCreateds ?? []).map((m) => {
-        console.log('Market:', m)
         const startTime = Number(m.startTime)
         const endTime = Number(m.endTime)
         const now = Date.now() / 1000
